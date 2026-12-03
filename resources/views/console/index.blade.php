@@ -151,6 +151,8 @@
     let busy = false;
     const isAdmin = @json($isAdmin);
     const isInstructor = @json($isInstructor);
+    const agentLabels = @json(collect(\App\Enums\Agent::cases())->mapWithKeys(fn ($a) => [$a->value => $a->label()]));
+    const pickerHidden = document.getElementById('agent').hidden;
 
     const api = (path, options = {}) => fetch(path, {
         credentials: 'same-origin',
@@ -212,7 +214,15 @@
     // A session stays with its agent: the picker is locked while one is open.
     function setAgent(value, locked) {
         const select = $('agent');
-        if (value && [...select.options].some((o) => o.value === value)) select.value = value;
+        select.querySelector('option[data-unavailable]')?.remove();
+        // An old session of an agent no longer offered: show its real name, not another agent's.
+        if (value && ![...select.options].some((o) => o.value === value)) {
+            const option = new Option(`${agentLabels[value] ?? value} (ปิดใช้งาน)`, value);
+            option.dataset.unavailable = '';
+            select.append(option);
+        }
+        if (value) select.value = value;
+        select.hidden = pickerHidden && !select.querySelector('option[data-unavailable]');
         select.disabled = locked;
     }
 
@@ -350,6 +360,7 @@
                         $('messages').scrollTop = $('messages').scrollHeight;
                     } else if (event === 'done') {
                         currentSession = payload.session_id;
+                        setAgent(payload.agent, true);
                         const tools = payload.tools_used ?? [];
                         setStats({
                             ttft: firstToken && firstToken - started,

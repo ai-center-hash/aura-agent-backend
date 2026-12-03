@@ -32,6 +32,8 @@ class ChatService
 {
     public const PASSPORT_REQUIRED = 'กรุณาเข้าสู่ระบบด้วย YRU Passport ก่อนใช้งาน AURA';
 
+    public const PASSPORT_EXPIRED = 'การเข้าสู่ระบบด้วย YRU Passport หมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่';
+
     public const SUPPORT_UNAVAILABLE = 'ยังถามแทนนักศึกษาไม่ได้ ต้องรอให้ AURA-AGENT เปิดโหมดถามแทน (AURA_AGENT_SUPPORT_KEY)';
 
     public function __construct(
@@ -244,13 +246,23 @@ class ChatService
 
         $token = $this->passport->accessTokenFor($user);
 
-        // No Passport login: FREYA-AGENT still answers general registrar rules
-        // (guest mode, needs a UUID thread_id, which ours always is).
-        if ($token === null && ! $client->agent->allowsGuests()) {
+        if ($token !== null) {
+            return $token;
+        }
+
+        // Guest mode (FREYA answers general registrar rules, needs a UUID thread_id,
+        // which ours always is) is only for accounts that never signed in with Passport,
+        // e.g. local admins. A Passport user whose token expired or failed to refresh
+        // must sign in again instead of silently getting guest answers.
+        if (! $client->agent->allowsGuests()) {
             throw new UpstreamServiceException($client->agent->engine(), self::PASSPORT_REQUIRED, 401, errorCode: 'PASSPORT_REQUIRED');
         }
 
-        return $token;
+        if ($user->passport_profile !== null) {
+            throw new UpstreamServiceException($client->agent->engine(), self::PASSPORT_EXPIRED, 401, errorCode: 'PASSPORT_REQUIRED');
+        }
+
+        return null;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Agent\AgentClient;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Console\Command;
@@ -93,7 +94,7 @@ class HealthCheck extends Command
         $health = Http::timeout(5)->get($base.'/v1/health')->throw()->json();
         throw_unless(($health['status'] ?? null) === 'ok', new \RuntimeException(json_encode($health)));
 
-        return collect($health)->except('status')->map(fn ($v, $k) => "{$k} {$v}")->implode(' · ');
+        return collect($health)->except('status')->map(fn ($v, $k) => $k.' '.AgentClient::healthValue($v))->implode(' · ');
     }
 
     private function httpOk(string $url): string
