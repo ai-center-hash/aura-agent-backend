@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Agent;
 use App\Exceptions\UpstreamServiceException;
 use App\Http\Controllers\Concerns\LocksChatPerUser;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AuthenticateOpenWebUi;
 use App\Http\Requests\ChatCompletionRequest;
-use App\Enums\Agent;
 use App\Services\Agent\AgentRegistry;
 use App\Services\Chat\AiTrace;
 use App\Services\Chat\ChatService;
@@ -41,10 +41,16 @@ class OpenAiController extends Controller
      * GET /api/v1/models — one model per agent that is configured (URL + key).
      * AURA is always listed so Open WebUI keeps its original model.
      */
+    /** AURA is always listed; other agents once their URL and service key are set. */
+    private function offered(Agent $agent): bool
+    {
+        return $agent === Agent::Aura || $this->agents->for($agent)->enabled();
+    }
+
     public function models(): JsonResponse
     {
         $data = collect(Agent::cases())
-            ->filter(fn (Agent $agent) => $agent === Agent::Aura || $this->agents->for($agent)->enabled())
+            ->filter($this->offered(...))
             ->map(fn (Agent $agent) => [
                 'id' => $agent->modelId(),
                 'object' => 'model',
@@ -65,6 +71,12 @@ class OpenAiController extends Controller
         $stream = $request->boolean('stream');
         // The model picked in Open WebUI decides which agent answers (unknown/empty = AURA).
         $agent = Agent::fromModelId($request->input('model'));
+
+        // A model dropped from /models (agent unconfigured) may still be cached in Open WebUI.
+        if (! $this->offered($agent)) {
+            return AuthenticateOpenWebUi::error("The model '{$agent->modelId()}' does not exist", 'model_not_found', 404);
+        }
+
         $this->model = $agent->modelId();
 
         // Title/tag/follow-up generation: plain Ollama call, no chat history saved.
@@ -78,8 +90,11 @@ class OpenAiController extends Controller
         }
 
         // X-OpenWebUI-Chat-Id is forwarded together with the user headers. Without it,
-        // fall back to grouping by the conversation's first question.
-        $externalId = $request->header('X-OpenWebUI-Chat-Id') ?: 'hash:'.sha1($request->firstQuestion());
+        // fall back to grouping by the conversation's first question, per agent, so the
+        // same opening question on another model is a new chat, not AGENT_MISMATCH.
+        // (AURA keeps the original key so its existing chats still match.)
+        $externalId = $request->header('X-OpenWebUI-Chat-Id')
+            ?: 'hash:'.($agent === Agent::Aura ? '' : $agent->value.':').sha1($request->firstQuestion());
         $question = $request->question();
 
         try {
@@ -255,5 +270,4 @@ class OpenAiController extends Controller
 
         return ['prompt_tokens' => $prompt, 'completion_tokens' => $completion, 'total_tokens' => $prompt + $completion];
     }
-
 }

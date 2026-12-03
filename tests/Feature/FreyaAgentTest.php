@@ -116,6 +116,85 @@ class FreyaAgentTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_starts_with($r->url(), self::AURA));
     }
 
+    public function test_passport_user_with_expired_token_must_sign_in_again_not_fall_back_to_guest(): void
+    {
+        $this->fakeAgents();
+        // Signed in with Passport before; the token has expired and there is no refresh token.
+        $user = User::factory()->create(['passport_profile' => ['sub' => 'p-1', 'user_type' => 'student']]);
+        $user->forceFill([
+            'passport_access_token' => 'old-token',
+            'passport_token_expires_at' => now()->subHour(),
+        ])->save();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/chat', ['message' => 'เกรดเทอมนี้', 'agent' => 'freya'])
+            ->assertStatus(401)
+            ->assertJsonPath('code', 'PASSPORT_REQUIRED');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_openwebui_same_first_question_on_freya_is_a_new_chat_not_a_mismatch(): void
+    {
+        $this->fakeAgents();
+        Sanctum::actingAs($user = $this->userWithPassport());
+        $ask = fn (string $model) => $this->postJson('/api/v1/chat/completions', [
+            'model' => $model,
+            'messages' => [['role' => 'user', 'content' => 'สวัสดี']],
+        ]);
+
+        $ask('aura-agent')->assertOk();
+        $ask('freya-agent')->assertOk()->assertJsonPath('model', 'freya-agent');
+
+        $sessions = $user->chatSessions()->orderBy('id')->get();
+        $this->assertSame([Agent::Aura, Agent::Freya], $sessions->pluck('agent')->all());
+        // AURA keeps the pre-FREYA key, so its existing Open WebUI chats still match.
+        $this->assertSame('hash:'.sha1('สวัสดี'), $sessions[0]->external_id);
+    }
+
+    public function test_openwebui_rejects_the_freya_model_while_freya_is_disabled(): void
+    {
+        config(['services.freya_agent.service_key' => null]);
+        Http::fake();
+        Sanctum::actingAs($user = $this->userWithPassport());
+
+        $this->getJson('/api/v1/models')->assertOk()->assertJsonMissing(['id' => 'freya-agent']);
+
+        $this->postJson('/api/v1/chat/completions', [
+            'model' => 'freya-agent',
+            'messages' => [['role' => 'user', 'content' => 'เกรดเทอมนี้']],
+        ])->assertNotFound()->assertJsonPath('error.code', 'model_not_found');
+
+        $this->assertSame(0, $user->chatSessions()->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_console_status_hides_freya_until_its_url_is_set_and_shows_nested_health_fields(): void
+    {
+        $admin = User::factory()->create(['email' => 'admin@yru.ac.th']);
+        config(['auth.admin_emails' => ['admin@yru.ac.th']]);
+        Http::fake([
+            self::AURA.'/v1/health' => Http::response(['status' => 'ok', 'ollama' => 'ok']),
+            self::FREYA.'/v1/health' => Http::response(['status' => 'ok', 'registrar_db' => ['status' => 'ok', 'latency_ms' => 3]]),
+            '*' => Http::response(['models' => []]),
+        ]);
+
+        $this->actingAs($admin)->getJson('/console/status')
+            ->assertOk()
+            ->assertJsonPath('freya.ok', true)
+            ->assertJsonPath('freya.detail', self::FREYA.' · registrar_db {"status":"ok","latency_ms":3}');
+
+        config(['services.freya_agent.base_url' => null]);
+
+        $this->actingAs($admin)->get('/console')->assertOk()
+            ->assertSee('const agentLabels = {"aura":"AURA-AGENT","freya":"FREYA-AGENT"}', false);
+
+        $this->actingAs($admin)->getJson('/console/status')
+            ->assertOk()
+            ->assertJsonPath('agent.ok', true)
+            ->assertJsonMissingPath('freya');
+    }
+
     private function userWithPassport(): User
     {
         $user = User::factory()->create();

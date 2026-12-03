@@ -184,4 +184,14 @@ class AgentClient
             ->connectTimeout(5)
             ->timeout($this->config['timeout']);
     }
+
+    /** A /v1/health field as text: agents may nest objects, e.g. {"registrar_db": {"status": "ok"}}. */
+    public static function healthValue(mixed $value): string
+    {
+        return match (true) {
+            is_bool($value) => $value ? 'true' : 'false',
+            is_scalar($value) || $value === null => (string) $value,
+            default => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        };
+    }
 }

@@ -8,6 +8,7 @@ use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\User;
 use App\Enums\Agent;
+use App\Services\Agent\AgentClient;
 use App\Services\Agent\AgentRegistry;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\JsonResponse;
@@ -38,7 +39,10 @@ class ConsoleController extends Controller
                 User::count(), ChatSession::count(), ChatMessage::count(),
             )),
             'agent' => $this->check(fn () => $this->agentHealth(Agent::Aura)),
-            'freya' => $this->check(fn () => $this->agentHealth(Agent::Freya)),
+            // Not deployed yet: only shown once FREYA_AGENT_URL is set (same rule as app:health-check).
+            ...(filled(config('services.freya_agent.base_url'))
+                ? ['freya' => $this->check(fn () => $this->agentHealth(Agent::Freya))]
+                : []),
             // Only Open WebUI's background jobs (chat titles, tags) use Ollama directly.
             'ollama' => $this->check(function () {
                 $model = config('services.ollama.model');
@@ -66,7 +70,7 @@ class ConsoleController extends Controller
         throw_unless($base, new \RuntimeException("{$env}_URL is not set"));
 
         $health = $client->health();
-        $detail = collect($health)->except('status')->map(fn ($v, $k) => "{$k} {$v}")->prepend($base)->implode(' · ');
+        $detail = collect($health)->except('status')->map(fn ($v, $k) => $k.' '.AgentClient::healthValue($v))->prepend($base)->implode(' · ');
 
         throw_unless(($health['status'] ?? null) === 'ok', new \RuntimeException($detail));
         throw_unless($client->enabled(), new \RuntimeException("{$detail} · {$env}_SERVICE_KEY is not set (chat is unavailable)"));
