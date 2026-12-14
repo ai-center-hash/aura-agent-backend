@@ -45,7 +45,7 @@ class ChatSessionController extends Controller
         $chatSession->delete();
 
         // Also forget the agent's own memory of this conversation (best effort). DELETE needs a
-        // Passport token; guest threads (FREYA-AGENT) are pruned by the agent after 1 day.
+        // Passport token; guest threads (FREYA, LUNA) are pruned by the agent after 1 day.
         $agent = $agents->for($chatSession->agent);
 
         if ($chatSession->agent_thread_id && $agent->enabled() && ($token = $passport->accessTokenFor($request->user()))) {

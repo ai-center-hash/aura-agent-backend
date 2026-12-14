@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\Agent;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Console\Command;
@@ -60,13 +61,16 @@ class HealthCheck extends Command
             'AURA-AGENT' => fn () => $this->agentHealth('aura_agent'),
         ];
 
-        // Not deployed yet: only watched once FREYA_AGENT_URL is set, so it doesn't alert meanwhile.
-        if (filled(config('services.freya_agent.base_url'))) {
-            $checks['FREYA-AGENT'] = fn () => $this->agentHealth('freya_agent');
+        // Other agents are only watched once their URL is set, so an undeployed one doesn't alert.
+        foreach ([Agent::Freya, Agent::Luna] as $agent) {
+            if (filled(config("services.{$agent->engine()}.base_url"))) {
+                $checks[$agent->label()] = fn () => $this->agentHealth($agent->engine());
+            }
         }
 
         return $checks + [
             'Ollama' => fn () => $this->httpOk(rtrim((string) config('services.ollama.base_url'), '/').'/api/tags'),
+            'GPU (Ollama)' => fn () => $this->ollamaGpu(),
             'MySQL' => function () {
                 DB::select('select 1');
 
@@ -85,7 +89,7 @@ class HealthCheck extends Command
 
     /**
      * GET /v1/health of an agent; lists every dependency it reports
-     * (AURA: ollama, activity_api · FREYA: llm, registrar_db).
+     * (AURA: ollama, activity_api · FREYA: llm, registrar_db · LUNA: llm, embed, db).
      */
     private function agentHealth(string $service): string
     {
@@ -94,6 +98,25 @@ class HealthCheck extends Command
         throw_unless(($health['status'] ?? null) === 'ok', new \RuntimeException(json_encode($health)));
 
         return collect($health)->except('status')->map(fn ($v, $k) => "{$k} {$v}")->implode(' · ');
+    }
+
+    /**
+     * A loaded model with no VRAM means Ollama fell back to CPU, e.g. after a kernel
+     * upgrade without a matching NVIDIA module: still "up", but answers take minutes.
+     * Partial offload is normal for models larger than the GPU.
+     */
+    private function ollamaGpu(): string
+    {
+        $models = Http::timeout(5)->get(rtrim((string) config('services.ollama.base_url'), '/').'/api/ps')->throw()->json('models') ?? [];
+
+        if ($models === []) {
+            return 'no model loaded';
+        }
+
+        $onCpu = collect($models)->filter(fn ($m) => ($m['size_vram'] ?? 0) <= 0)->pluck('name');
+        throw_if($onCpu->isNotEmpty(), new \RuntimeException('running on CPU, no VRAM: '.$onCpu->implode(', ').' (check nvidia-smi)'));
+
+        return collect($models)->map(fn ($m) => sprintf('%s %.1f/%.1f GB on GPU', $m['name'], $m['size_vram'] / 1e9, $m['size'] / 1e9))->implode(' · ');
     }
 
     private function httpOk(string $url): string

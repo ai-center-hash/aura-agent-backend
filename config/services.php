@@ -70,6 +70,14 @@ return [
         'timeout' => (int) env('FREYA_AGENT_TIMEOUT', 180),
     ],
 
+    // LUNA-AGENT: laws and regulations the university works under, answered with document citations.
+    // Same /v1/chat contract, no support mode, guests allowed. Disabled until URL and key are set.
+    'luna_agent' => [
+        'base_url' => env('LUNA_AGENT_URL'),
+        'service_key' => env('LUNA_AGENT_SERVICE_KEY'),
+        'timeout' => (int) env('LUNA_AGENT_TIMEOUT', 180),
+    ],
+
     // Only used for Open WebUI background jobs (chat titles, tags); answers come from AURA-AGENT.
     'ollama' => [
         'base_url' => env('OLLAMA_URL', 'http://127.0.0.1:11434'),

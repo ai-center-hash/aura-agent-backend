@@ -20,6 +20,7 @@ return [
     'models' => [
         'aura' => env('OPENWEBUI_MODEL_ID', 'aura-agent'),
         'freya' => env('OPENWEBUI_FREYA_MODEL_ID', 'freya-agent'),
+        'luna' => env('OPENWEBUI_LUNA_MODEL_ID', 'luna-agent'),
     ],
 
     // Comma-separated; Open WebUI users with other email domains are rejected. Empty = allow all.

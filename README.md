@@ -76,6 +76,8 @@ AURA_AGENT_URL=http://127.0.0.1:8199
 AURA_AGENT_SERVICE_KEY=local-mock-key
 FREYA_AGENT_URL=http://127.0.0.1:8199
 FREYA_AGENT_SERVICE_KEY=local-mock-key
+LUNA_AGENT_URL=http://127.0.0.1:8199
+LUNA_AGENT_SERVICE_KEY=local-mock-key
 ```
 
 ```sh
@@ -83,13 +85,13 @@ touch database/database.sqlite          # PowerShell: New-Item database/database
 php artisan migrate
 php artisan app:create-admin admin@aura.local   # ถามรหัสผ่าน (อย่างน้อย 8 ตัว)
 
-php -S 127.0.0.1:8199 dev/mock-agent.php        # terminal 1: mock AURA/FREYA
+php -S 127.0.0.1:8199 dev/mock-agent.php        # terminal 1: mock AURA/FREYA/LUNA
 php artisan serve                               # terminal 2: http://localhost:8000
 ```
 
-เปิด http://localhost:8000/login แล้ว login ด้วย admin ที่สร้าง ในหน้าแชทเลือก AURA-AGENT หรือ FREYA-AGENT ได้ก่อนเริ่มแชทใหม่
+เปิด http://localhost:8000/login แล้ว login ด้วย admin ที่สร้าง ในหน้าแชทเลือก AURA-AGENT, FREYA-AGENT หรือ LUNA-AGENT ได้ก่อนเริ่มแชทใหม่
 
-- admin ที่ login ด้วยรหัสผ่านไม่มี YRU Passport token: AURA จะตอบ `PASSPORT_REQUIRED` ส่วน FREYA ตอบแบบผู้ใช้ทั่วไป (กติกากลาง)
+- admin ที่ login ด้วยรหัสผ่านไม่มี YRU Passport token: AURA จะตอบ `PASSPORT_REQUIRED` ส่วน FREYA (กติกากลาง) และ LUNA (กฎหมาย/ระเบียบ) ตอบแบบผู้ใช้ทั่วไป
 - mock: ข้อความที่มีคำว่า `expired` → `TOKEN_EXPIRED`, `down` → `LLM_UNAVAILABLE` (ดูหัวไฟล์ `dev/mock-agent.php`)
 - การ์ด Ollama ในสถานะระบบจะขึ้น "ขัดข้อง" ถ้าไม่ได้รัน Ollama (ใช้แค่สร้างชื่อแชทใน Open WebUI)
 - เทส: `php artisan test` · Postman: `docs/postman/` (environment ตั้ง `baseUrl` เป็น http://localhost:8000)

@@ -39,6 +39,7 @@ class ConsoleController extends Controller
             )),
             'agent' => $this->check(fn () => $this->agentHealth(Agent::Aura)),
             'freya' => $this->check(fn () => $this->agentHealth(Agent::Freya)),
+            'luna' => $this->check(fn () => $this->agentHealth(Agent::Luna)),
             // Only Open WebUI's background jobs (chat titles, tags) use Ollama directly.
             'ollama' => $this->check(function () {
                 $model = config('services.ollama.model');
@@ -55,7 +56,7 @@ class ConsoleController extends Controller
 
     /**
      * GET /v1/health of one agent. Its dependency fields differ (AURA: ollama,
-     * activity_api · FREYA: llm, registrar_db), so all of them are listed.
+     * activity_api · FREYA: llm, registrar_db · LUNA: llm, embed, db), so all of them are listed.
      */
     private function agentHealth(Agent $agent): string
     {

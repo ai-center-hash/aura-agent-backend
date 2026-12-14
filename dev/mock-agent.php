@@ -1,14 +1,15 @@
 <?php
 
 /**
- * Local stand-in for AURA-AGENT / FREYA-AGENT: speaks the shared /v1 contract
+ * Local stand-in for AURA-AGENT / FREYA-AGENT / LUNA-AGENT: speaks the shared /v1 contract
  * (docs: 01-api-contract) so the backend can be tested without the real agents.
  *
  *   php -S 127.0.0.1:8199 dev/mock-agent.php
  *
- * Point both agents at it in .env:
+ * Point the agents at it in .env:
  *   AURA_AGENT_URL=http://127.0.0.1:8199   AURA_AGENT_SERVICE_KEY=local-mock-key
  *   FREYA_AGENT_URL=http://127.0.0.1:8199  FREYA_AGENT_SERVICE_KEY=local-mock-key
+ *   LUNA_AGENT_URL=http://127.0.0.1:8199   LUNA_AGENT_SERVICE_KEY=local-mock-key
  *
  * Behaviour:
  *   - X-Service-Key must equal MOCK_AGENT_KEY (default "local-mock-key"), else 401

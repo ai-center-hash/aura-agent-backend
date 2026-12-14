@@ -13,12 +13,15 @@ enum Agent: string
     case Aura = 'aura';
     // Registrar: enrolment, grades, graduation check, fees (registrar DB).
     case Freya = 'freya';
+    // Laws and regulations the university works under (RAG over law.yru.ac.th documents).
+    case Luna = 'luna';
 
     public function label(): string
     {
         return match ($this) {
             self::Aura => 'AURA-AGENT',
             self::Freya => 'FREYA-AGENT',
+            self::Luna => 'LUNA-AGENT',
         };
     }
 
@@ -54,11 +57,12 @@ enum Agent: string
     }
 
     /**
-     * Freya answers general registrar rules to anyone, so a user without a
-     * Passport login may still ask it (no Authorization header is sent).
+     * Freya (general registrar rules) and Luna (public regulations) answer
+     * anyone, so a user without a Passport login may still ask them (no
+     * Authorization header is sent).
      */
     public function allowsGuests(): bool
     {
-        return $this === self::Freya;
+        return $this === self::Freya || $this === self::Luna;
     }
 }

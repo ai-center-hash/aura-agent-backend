@@ -228,13 +228,17 @@
     function renderEmpty() {
         const wrap = el('div', 'empty');
         wrap.append(el('h2', null, 'ทดสอบการถามตอบ'));
-        const freya = $('agent').value === 'freya';
-        wrap.append(el('p', 'muted', freya
+        const agent = $('agent').value;
+        wrap.append(el('p', 'muted', agent === 'freya'
             ? 'คำถามส่งไปที่ FREYA-AGENT (งานทะเบียน: ลงทะเบียน เกรด ตรวจจบ ค่าเทอม) ถ้าไม่ได้ login ด้วย YRU Passport จะได้คำตอบแค่กติกากลาง'
+            : agent === 'luna'
+            ? 'คำถามส่งไปที่ LUNA-AGENT (กฎหมายและระเบียบที่มหาวิทยาลัยใช้ เช่น PDPA จัดซื้อจัดจ้าง การอุดมศึกษา ไปราชการ) ตอบพร้อมอ้างอิงเอกสาร ไม่ต้อง login ด้วย YRU Passport'
             : 'คำถามส่งไปที่ AURA-AGENT จริง ต้อง login ด้วย YRU Passport: นักศึกษาดูความคืบหน้าของตัวเองได้ อาจารย์และบุคลากรค้นหารอบกิจกรรมที่เปิดรับสมัครได้'));
         const chips = el('div', 'chips');
-        for (const q of (freya
+        for (const q of (agent === 'freya'
             ? ['เทอมนี้ลงกี่หน่วยกิต', 'เกรดเฉลี่ยสะสมเท่าไร', 'ค่าเทอมเทอมนี้เท่าไร']
+            : agent === 'luna'
+            ? ['ต้องแจ้งเหตุละเมิดข้อมูลส่วนบุคคลภายในกี่ชั่วโมง', 'ค่าเช่าที่พักเมื่อเดินทางไปราชการเบิกได้เท่าไร', 'ประชุมผ่านสื่ออิเล็กทรอนิกส์ต้องมีขั้นตอนอะไรบ้าง']
             : isInstructor
             ? ['นักศึกษาในที่ปรึกษามีใครบ้าง', 'ใครยังทำกิจกรรมไม่ครบ', 'มีกิจกรรมอะไรเปิดรับสมัครบ้าง']
             : ['ผมยังขาดกิจกรรมหมวดไหน', 'มีกิจกรรมอะไรกำลังจะเปิด', 'แนะนำกิจกรรมให้ครบหน่อย'])) {
@@ -384,7 +388,7 @@
         const res = await api('/console/status');
         if (!res.ok) { box.textContent = await errorMessage(res); return; }
         const data = await res.json();
-        const labels = { agent: 'AURA-AGENT', freya: 'FREYA-AGENT', database: 'MySQL', ollama: 'Ollama (Open WebUI)' };
+        const labels = { agent: 'AURA-AGENT', freya: 'FREYA-AGENT', luna: 'LUNA-AGENT', database: 'MySQL', ollama: 'Ollama (Open WebUI)' };
         box.replaceChildren();
         const grid = el('div', 'status-row');
         for (const [key, label] of Object.entries(labels)) {
